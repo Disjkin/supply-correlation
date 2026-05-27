@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Query Splitter · query 智能拆分工具</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f7fa; color: #1a1a2e; padding: 2rem; }
+  .container { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+  .sub { color: #666; margin-bottom: 2rem; }
+
+  .card { background: #fff; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .card h2 { font-size: 1.1rem; margin-bottom: 1rem; }
+
+  /* 单条测试 */
+  .single-row { display: flex; gap: 8px; }
+  .single-row input { flex: 1; padding: 10px 14px; border: 1px solid #d0d5dd; border-radius: 8px; font-size: .95rem; }
+  .single-row input:focus { outline: none; border-color: #6366f1; }
+  .btn { padding: 10px 20px; border: none; border-radius: 8px; font-size: .95rem; cursor: pointer; background: #6366f1; color: #fff; white-space: nowrap; }
+  .btn:disabled { opacity: .6; cursor: not-allowed; }
+  .btn-secondary { background: #e8e8f0; color: #333; }
+  .btn-success { background: #10b981; }
+  .btn-danger { background: #ef4444; }
+
+  #singleResult { margin-top: 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #singleResult .tag { padding: 8px 12px; border-radius: 8px; background: #f0f0ff; }
+  #singleResult .tag b { display: block; font-size: .75rem; color: #6366f1; margin-bottom: 2px; }
+  #singleResult .tag span { font-size: .9rem; }
+
+  /* 批量 */
+  .batch-info { font-size: .85rem; color: #888; margin-bottom: .75rem; }
+  .config-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1rem; }
+  .config-grid label { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: #666; }
+  .config-grid input { padding: 6px 10px; border: 1px solid #d0d5dd; border-radius: 6px; font-size: .85rem; min-width: 140px; }
+  .file-zone { border: 2px dashed #d0d5dd; border-radius: 8px; padding: 2rem; text-align: center; cursor: pointer; transition: .2s; }
+  .file-zone:hover { border-color: #6366f1; background: #f8f8ff; }
+  .file-zone.has-file { border-color: #10b981; background: #f0fdf4; }
+  .file-zone input { display: none; }
+  .file-zone p { color: #888; }
+  .btn-row { display: flex; gap: 8px; margin-top: 1rem; flex-wrap: wrap; }
+
+  .progress-wrap { margin-top: 1rem; }
+  .bar { height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #6366f1; border-radius: 4px; transition: width .3s; width: 0; }
+  .stat { display: flex; gap: 1rem; font-size: .85rem; color: #555; margin: .5rem 0; }
+
+  #batchResults { margin-top: 1rem; max-height: 400px; overflow-y: auto; font-size: .82rem; }
+  #batchResults table { width: 100%; border-collapse: collapse; }
+  #batchResults th { position: sticky; top: 0; background: #f9fafb; padding: 6px 8px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+  #batchResults td { padding: 6px 8px; border-bottom: 1px solid #f3f4f6; }
+  #batchResults tr:hover td { background: #f9f9ff; }
+  .cell-query { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .err { color: #ef4444; }
+  .ok { color: #10b981; }
+
+  .toast { position: fixed; bottom: 2rem; right: 2rem; background: #1a1a2e; color: #fff; padding: 12px 20px; border-radius: 8px; font-size: .85rem; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🔍 Query Splitter</h1>
+  <p class="sub">将用户 query 中的主体、地址、时间、客观条件拆分为结构化字段</p>
+
+  <!-- 单条测试 -->
+  <div class="card">
+    <h2>单条测试</h2>
+    <div class="single-row">
+      <input id="singleInput" placeholder="输入一条 query，例如：明天下午3点去朝阳区望京SOHO接客户张总" onkeydown="if(event.key==='Enter') splitSingle()">
+      <button class="btn" id="singleBtn" onclick="splitSingle()">拆分</button>
+    </div>
+    <div id="singleResult"></div>
+  </div>
+
+  <!-- 批量处理 -->
+  <div class="card">
+    <h2>批量处理</h2>
+    <p class="batch-info">上传 JSONL 文件，每行含 <code>{"{"}"id": "...", "query": "..."{"}"}</code></p>
+
+    <div class="config-grid">
+      <label>API Base URL
+        <input id="cfgBaseUrl" placeholder="https://api.deepseek.com">
+      </label>
+      <label>API Key
+        <input id="cfgKey" type="password" placeholder="留空用 .env 配置">
+      </label>
+      <label>模型
+        <input id="cfgModel" placeholder="deepseek-chat">
+      </label>
+      <label>并发数
+        <input id="cfgConcurrency" type="number" value="10" min="1" max="50">
+      </label>
+    </div>
+
+    <div class="file-zone" id="fileZone" onclick="document.getElementById('fileInput').click()">
+      <input type="file" id="fileInput" accept=".jsonl">
+      <p id="fileLabel">点击选择 .jsonl 文件</p>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="batchBtn" onclick="startBatch()" disabled>开始批跑</button>
+      <button class="btn btn-secondary" onclick="downloadSample()">下载示例</button>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap" style="display:none">
+      <div class="stat"><span>进度: <b id="progCount">0/0</b></span><span>成功: <b class="ok" id="progOk">0</b></span><span>失败: <b class="err" id="progErr">0</b></span></div>
+      <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+    </div>
+
+    <div id="batchResults"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const toast = document.getElementById('toast');
+function showToast(msg) { toast.textContent = msg; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 3000); }
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  const zone = document.getElementById('fileZone');
+  const label = document.getElementById('fileLabel');
+  const btn = document.getElementById('batchBtn');
+  if (e.target.files.length) {
+    label.textContent = `✅ ${e.target.files[0].name}`;
+    zone.classList.add('has-file');
+    btn.disabled = false;
+  } else {
+    label.textContent = '点击选择 .jsonl 文件';
+    zone.classList.remove('has-file');
+    btn.disabled = true;
+  }
+});
+
+async function splitSingle() {
+  const input = document.getElementById('singleInput');
+  const btn = document.getElementById('singleBtn');
+  const q = input.value.trim();
+  if (!q) return;
+  btn.disabled = true;
+  btn.textContent = '处理中...';
+  const res = document.getElementById('singleResult');
+
+  try {
+    const fd = new FormData();
+    fd.append('query', q);
+    const resp = await fetch('/split/single', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (!resp.ok) { throw new Error(data.detail || '请求失败'); }
+    const fields = [
+      { key: 'subject', label: '主体' },
+      { key: 'address', label: '地址' },
+      { key: 'time', label: '时间' },
+      { key: 'condition', label: '客观条件' },
+    ];
+    res.innerHTML = fields.map(f =>
+      `<div class="tag"><b>${f.label}</b><span>${data[f.key] ?? '-'}</span></div>`
+    ).join('');
+  } catch (e) {
+    res.innerHTML = `<div class="err">${e.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '拆分';
+  }
+}
+
+async function startBatch() {
+  const file = document.getElementById('fileInput').files[0];
+  if (!file) return;
+
+  const btn = document.getElementById('batchBtn');
+  btn.disabled = true;
+  btn.textContent = '处理中...';
+
+  document.getElementById('progressWrap').style.display = 'block';
+
+  const fd = new FormData();
+  fd.append('file', file);
+  for (const [id, val] of [
+    ['api_base_url', 'cfgBaseUrl'],
+    ['api_key', 'cfgKey'],
+    ['api_model', 'cfgModel'],
+  ]) {
+    const v = document.getElementById(val).value.trim();
+    if (v) fd.append(id, v);
+  }
+  fd.append('max_concurrency', document.getElementById('cfgConcurrency').value);
+
+  try {
+    const resp = await fetch('/split/batch', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || '请求失败');
+
+    showToast(`完成！成功 ${data.success}/${data.total}，失败 ${data.failed}`);
+
+    // 下载结果
+    if (data.result_url) {
+      const a = document.createElement('a');
+      a.href = data.result_url;
+      a.download = '';
+      a.click();
+    }
+
+    document.getElementById('progCount').textContent = `${data.total}/${data.total}`;
+    document.getElementById('progOk').textContent = data.success;
+    document.getElementById('progErr').textContent = data.failed;
+    document.getElementById('barFill').style.width = '100%';
+
+  } catch (e) {
+    showToast('❌ ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '开始批跑';
+  }
+}
+
+function downloadSample() {
+  const sample = [
+    JSON.stringify({ id: '001', query: '明天下午3点去朝阳区望京SOHO接客户张总，记得带合同' }),
+    JSON.stringify({ id: '002', query: '本周五上午10点到上海浦东新区陆家嘴金融中心参加项目会议' }),
+    JSON.stringify({ id: '003', query: '帮我把桌子上的文件拿给王经理签字' }),
+  ].join('\n');
+  const blob = new Blob([sample], { type: 'application/jsonl' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sample_input.jsonl';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// show progress from SSE if we add it later
+</script>
+</body>
+</html>
