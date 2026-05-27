@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Supply Correlation · Query Splitter
 
 利用 LLM API 将用户 query 中的主体、地址、时间、客观条件拆分为结构化字段，支持单条测试和 JSONL 批量并发处理。
