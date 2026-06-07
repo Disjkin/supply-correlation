@@ -3,37 +3,63 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Query Splitter · query 智能拆分工具</title>
+<title>Query Splitter</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f7fa; color: #1a1a2e; padding: 2rem; }
-  .container { max-width: 960px; margin: 0 auto; }
-  h1 { font-size: 1.6rem; margin-bottom: .25rem; }
-  .sub { color: #666; margin-bottom: 2rem; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f7fa; color: #1a1a2e; display: flex; min-height: 100vh; }
+
+  /* ---- 侧边栏 ---- */
+  .sidebar { width: 200px; background: #1a1a2e; color: #fff; display: flex; flex-direction: column; flex-shrink: 0; }
+  .sidebar .logo { padding: 1.5rem 1.25rem 1rem; font-size: 1.1rem; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,.1); }
+  .sidebar .logo span { opacity: .6; font-size: .75rem; display: block; margin-top: 2px; font-weight: 400; }
+  .nav-item { padding: 12px 1.25rem; cursor: pointer; font-size: .9rem; transition: .15s; display: flex; align-items: center; gap: 8px; }
+  .nav-item:hover { background: rgba(255,255,255,.08); }
+  .nav-item.active { background: rgba(99,102,241,.35); border-right: 3px solid #6366f1; }
+
+  /* ---- 主内容 ---- */
+  .main { flex: 1; padding: 2rem 2.5rem; overflow-y: auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+  h1 { font-size: 1.4rem; margin-bottom: .25rem; }
+  .sub { color: #666; margin-bottom: 1.5rem; font-size: .9rem; }
 
   .card { background: #fff; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-  .card h2 { font-size: 1.1rem; margin-bottom: 1rem; }
+  .card h2 { font-size: 1.05rem; margin-bottom: 1rem; }
 
-  /* 单条测试 */
+  /* ---- 通用表单 ---- */
+  .form-group { margin-bottom: 1rem; }
+  .form-group label { display: block; font-size: .8rem; color: #555; margin-bottom: 4px; }
+  .form-group input { width: 100%; max-width: 420px; padding: 9px 12px; border: 1px solid #d0d5dd; border-radius: 8px; font-size: .9rem; }
+  .form-group input:focus { outline: none; border-color: #6366f1; }
+
+  .btn { padding: 10px 20px; border: none; border-radius: 8px; font-size: .9rem; cursor: pointer; background: #6366f1; color: #fff; white-space: nowrap; transition: .15s; }
+  .btn:hover { background: #5558e6; }
+  .btn:disabled { opacity: .6; cursor: not-allowed; }
+  .btn-secondary { background: #e8e8f0; color: #333; }
+  .btn-secondary:hover { background: #dddde8; }
+  .btn-success { background: #10b981; }
+  .btn-success:hover { background: #0ea473; }
+  .btn-sm { padding: 5px 12px; font-size: .78rem; border-radius: 6px; }
+
+  .toast { position: fixed; bottom: 2rem; right: 2rem; background: #1a1a2e; color: #fff; padding: 12px 20px; border-radius: 8px; font-size: .85rem; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 999; }
+  .toast.show { opacity: 1; }
+
+  /* ---- 模型配置页 ---- */
+  .config-status { font-size: .82rem; margin-top: .5rem; color: #10b981; min-height: 1.2em; }
+
+  /* ---- 单条拆分页 ---- */
   .single-row { display: flex; gap: 8px; }
   .single-row input { flex: 1; padding: 10px 14px; border: 1px solid #d0d5dd; border-radius: 8px; font-size: .95rem; }
   .single-row input:focus { outline: none; border-color: #6366f1; }
-  .btn { padding: 10px 20px; border: none; border-radius: 8px; font-size: .95rem; cursor: pointer; background: #6366f1; color: #fff; white-space: nowrap; }
-  .btn:disabled { opacity: .6; cursor: not-allowed; }
-  .btn-secondary { background: #e8e8f0; color: #333; }
-  .btn-success { background: #10b981; }
-  .btn-danger { background: #ef4444; }
-
   #singleResult { margin-top: 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #singleResult .tag { padding: 8px 12px; border-radius: 8px; background: #f0f0ff; }
   #singleResult .tag b { display: block; font-size: .75rem; color: #6366f1; margin-bottom: 2px; }
   #singleResult .tag span { font-size: .9rem; }
+  .err { color: #ef4444; }
+  .ok { color: #10b981; }
 
-  /* 批量 */
+  /* ---- 批跑功能页 ---- */
   .batch-info { font-size: .85rem; color: #888; margin-bottom: .75rem; }
-  .config-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1rem; }
-  .config-grid label { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: #666; }
-  .config-grid input { padding: 6px 10px; border: 1px solid #d0d5dd; border-radius: 6px; font-size: .85rem; min-width: 140px; }
   .file-zone { border: 2px dashed #d0d5dd; border-radius: 8px; padding: 2rem; text-align: center; cursor: pointer; transition: .2s; }
   .file-zone:hover { border-color: #6366f1; background: #f8f8ff; }
   .file-zone.has-file { border-color: #10b981; background: #f0fdf4; }
@@ -41,10 +67,19 @@
   .file-zone p { color: #888; }
   .btn-row { display: flex; gap: 8px; margin-top: 1rem; flex-wrap: wrap; }
 
-  .progress-wrap { margin-top: 1rem; }
-  .bar { height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; }
-  .bar-fill { height: 100%; background: #6366f1; border-radius: 4px; transition: width .3s; width: 0; }
-  .stat { display: flex; gap: 1rem; font-size: .85rem; color: #555; margin: .5rem 0; }
+  /* 实时进度条 */
+  .progress-wrap { margin-top: 1.25rem; }
+  .progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .progress-header .count { font-size: .95rem; font-weight: 600; }
+  .progress-header .time { font-size: .82rem; color: #888; }
+  .bar { height: 12px; background: #e5e7eb; border-radius: 6px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #6366f1, #818cf8); border-radius: 6px; transition: width .4s ease; width: 0; position: relative; }
+  .bar-fill::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent); animation: shimmer 1.5s infinite; }
+  .bar-fill.done::after { animation: none; }
+  @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+  .stat { display: flex; gap: 1rem; font-size: .85rem; color: #555; margin: .6rem 0; }
+  .stat b { font-weight: 600; }
+  .current-item { font-size: .8rem; color: #888; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
   #batchResults { margin-top: 1rem; max-height: 400px; overflow-y: auto; font-size: .82rem; }
   #batchResults table { width: 100%; border-collapse: collapse; }
@@ -52,73 +87,229 @@
   #batchResults td { padding: 6px 8px; border-bottom: 1px solid #f3f4f6; }
   #batchResults tr:hover td { background: #f9f9ff; }
   .cell-query { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .err { color: #ef4444; }
-  .ok { color: #10b981; }
 
-  .toast { position: fixed; bottom: 2rem; right: 2rem; background: #1a1a2e; color: #fff; padding: 12px 20px; border-radius: 8px; font-size: .85rem; opacity: 0; transition: opacity .3s; pointer-events: none; }
-  .toast.show { opacity: 1; }
+  /* ---- 批跑日志页 ---- */
+  .log-card { border-left: 4px solid #6366f1; }
+  .log-card.has-failures { border-left-color: #ef4444; }
+  .log-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+  .log-header .log-meta { flex: 1; }
+  .log-header .log-id { font-family: monospace; font-size: .82rem; color: #6366f1; }
+  .log-header .log-time { font-size: .82rem; color: #888; }
+  .log-stats { display: flex; gap: .75rem; margin: .6rem 0; flex-wrap: wrap; }
+  .log-stats .chip { padding: 3px 10px; border-radius: 20px; font-size: .78rem; font-weight: 600; }
+  .chip-total { background: #f0f0ff; color: #6366f1; }
+  .chip-ok { background: #ecfdf5; color: #10b981; }
+  .chip-fail { background: #fef2f2; color: #ef4444; }
+  .chip-time { background: #f5f5f5; color: #666; }
+
+  .log-toggle { cursor: pointer; color: #6366f1; font-size: .82rem; margin-top: .5rem; user-select: none; }
+  .log-toggle:hover { text-decoration: underline; }
+  .log-detail { display: none; margin-top: .75rem; }
+  .log-detail.open { display: block; }
+
+  .detail-table { width: 100%; border-collapse: collapse; font-size: .8rem; margin-top: .5rem; }
+  .detail-table th { text-align: left; padding: 6px 8px; background: #f9fafb; border-bottom: 1px solid #e5e7eb; font-weight: 600; }
+  .detail-table td { padding: 6px 8px; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
+  .detail-table tr:hover td { background: #f9f9ff; }
+  .detail-table .cell-q { max-width: 260px; word-break: break-all; }
+  .detail-table .cell-err { color: #ef4444; font-size: .78rem; max-width: 200px; }
+  .detail-table .cell-ok { color: #10b981; }
+
+  .log-empty { color: #999; text-align: center; padding: 3rem 0; font-size: .9rem; }
 </style>
 </head>
 <body>
-<div class="container">
-  <h1>🔍 Query Splitter</h1>
-  <p class="sub">将用户 query 中的主体、地址、时间、客观条件拆分为结构化字段</p>
 
-  <!-- 单条测试 -->
-  <div class="card">
-    <h2>单条测试</h2>
-    <div class="single-row">
-      <input id="singleInput" placeholder="输入一条 query，例如：明天下午3点去朝阳区望京SOHO接客户张总" onkeydown="if(event.key==='Enter') splitSingle()">
-      <button class="btn" id="singleBtn" onclick="splitSingle()">拆分</button>
-    </div>
-    <div id="singleResult"></div>
-  </div>
+<!-- 侧边栏 -->
+<div class="sidebar">
+  <div class="logo">Query Splitter<span>query 智能拆分</span></div>
+  <div class="nav-item active" data-page="config" onclick="switchPage('config')">⚙️ 模型配置</div>
+  <div class="nav-item" data-page="single" onclick="switchPage('single')">🔍 单条拆分</div>
+  <div class="nav-item" data-page="batch" onclick="switchPage('batch')">📦 批跑功能</div>
+  <div class="nav-item" data-page="logs" onclick="switchPage('logs')">📋 批跑日志</div>
+</div>
 
-  <!-- 批量处理 -->
-  <div class="card">
-    <h2>批量处理</h2>
-    <p class="batch-info">上传 JSONL 文件，每行含 <code>{"{"}"id": "...", "query": "..."{"}"}</code></p>
+<!-- 主内容 -->
+<div class="main">
 
-    <div class="config-grid">
-      <label>API Base URL
+  <!-- ====== 模型配置 ====== -->
+  <div class="page active" id="page-config">
+    <h1>⚙️ 模型配置</h1>
+    <p class="sub">配置 LLM API 信息，保存后刷新页面不会丢失</p>
+
+    <div class="card">
+      <h2>API 设置</h2>
+      <div class="form-group">
+        <label>API Base URL</label>
         <input id="cfgBaseUrl" placeholder="https://api.deepseek.com">
-      </label>
-      <label>API Key
-        <input id="cfgKey" type="password" placeholder="留空用 .env 配置">
-      </label>
-      <label>模型
+      </div>
+      <div class="form-group">
+        <label>API Key</label>
+        <input id="cfgKey" type="password" placeholder="sk-...">
+      </div>
+      <div class="form-group">
+        <label>模型名称</label>
         <input id="cfgModel" placeholder="deepseek-chat">
-      </label>
-      <label>并发数
-        <input id="cfgConcurrency" type="number" value="10" min="1" max="50">
-      </label>
+      </div>
+      <div class="form-group">
+        <label>最大并发数</label>
+        <input id="cfgConcurrency" type="number" value="3" min="1" max="3" style="max-width:120px">
+      </div>
+      <button class="btn btn-success" onclick="saveConfig()">💾 保存配置</button>
+      <div class="config-status" id="configStatus"></div>
     </div>
-
-    <div class="file-zone" id="fileZone" onclick="document.getElementById('fileInput').click()">
-      <input type="file" id="fileInput" accept=".jsonl">
-      <p id="fileLabel">点击选择 .jsonl 文件</p>
-    </div>
-
-    <div class="btn-row">
-      <button class="btn" id="batchBtn" onclick="startBatch()" disabled>开始批跑</button>
-      <button class="btn btn-secondary" onclick="downloadSample()">下载示例</button>
-    </div>
-
-    <div class="progress-wrap" id="progressWrap" style="display:none">
-      <div class="stat"><span>进度: <b id="progCount">0/0</b></span><span>成功: <b class="ok" id="progOk">0</b></span><span>失败: <b class="err" id="progErr">0</b></span></div>
-      <div class="bar"><div class="bar-fill" id="barFill"></div></div>
-    </div>
-
-    <div id="batchResults"></div>
   </div>
+
+  <!-- ====== 单条拆分 ====== -->
+  <div class="page" id="page-single">
+    <h1>🔍 单条拆分</h1>
+    <p class="sub">输入一条 query，拆分为主体、地址、时间、客观条件</p>
+
+    <div class="card">
+      <h2>输入</h2>
+      <div class="single-row">
+        <input id="singleInput" placeholder="明天下午3点去朝阳区望京SOHO接客户张总，记得带合同" onkeydown="if(event.key==='Enter') splitSingle()">
+        <button class="btn" id="singleBtn" onclick="splitSingle()">拆分</button>
+      </div>
+      <div id="singleResult"></div>
+    </div>
+  </div>
+
+  <!-- ====== 批跑功能 ====== -->
+  <div class="page" id="page-batch">
+    <h1>📦 批跑功能</h1>
+    <p class="sub">上传 JSONL 文件，批量并发拆分（使用「模型配置」页保存的配置）</p>
+
+    <div class="card">
+      <h2>上传文件</h2>
+      <p class="batch-info">每行格式：<code>{"{"}"id": "...", "query": "..."{"}"}</code></p>
+
+      <div class="file-zone" id="fileZone" onclick="document.getElementById('fileInput').click()">
+        <input type="file" id="fileInput" accept=".jsonl">
+        <p id="fileLabel">点击选择 .jsonl 文件</p>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="batchBtn" onclick="startBatch()" disabled>开始批跑</button>
+        <button class="btn btn-secondary" onclick="downloadSample()">下载示例</button>
+      </div>
+
+      <!-- 实时进度 -->
+      <div class="progress-wrap" id="progressWrap" style="display:none">
+        <div class="progress-header">
+          <span class="count"><span id="progDone">0</span> / <span id="progTotal">0</span> 完成</span>
+          <span class="time" id="progTime">⏱ 0.0s</span>
+        </div>
+        <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+        <div class="stat">
+          <span>✅ 成功: <b class="ok" id="progOk">0</b></span>
+          <span>❌ 失败: <b class="err" id="progErr">0</b></span>
+        </div>
+        <div class="current-item" id="progCurrent"></div>
+        <div id="retryBtnWrap" style="display:none; margin-top:.75rem;"></div>
+      </div>
+
+      <div id="batchResults"></div>
+    </div>
+  </div>
+
+  <!-- ====== 批跑日志 ====== -->
+  <div class="page" id="page-logs">
+    <h1>📋 批跑日志</h1>
+    <p class="sub">查看历史批跑记录、耗时、失败详情及全部结果</p>
+
+    <div style="display:flex; justify-content:flex-end; margin-bottom:1rem;">
+      <button class="btn btn-secondary btn-sm" onclick="loadLogs()">🔄 刷新</button>
+    </div>
+    <div id="logContainer"><div class="log-empty">加载中...</div></div>
+  </div>
+
 </div>
 
 <div class="toast" id="toast"></div>
 
 <script>
+/* ========== 通用 ========== */
 const toast = document.getElementById('toast');
 function showToast(msg) { toast.textContent = msg; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 3000); }
 
+function switchPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelector(`.nav-item[data-page="${name}"]`).classList.add('active');
+  if (name === 'logs') loadLogs();
+}
+
+/* ========== localStorage 配置管理 ========== */
+const CONFIG_KEY = 'qs_model_config';
+const DEFAULTS = { baseUrl: 'https://api.deepseek.com', key: '', model: 'deepseek-chat', concurrency: 3 };
+
+function loadConfigToForm() {
+  const saved = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}');
+  // 迁移：并发数上限 3
+  if (saved.concurrency > 3) saved.concurrency = 3;
+  document.getElementById('cfgBaseUrl').value = saved.baseUrl || DEFAULTS.baseUrl;
+  document.getElementById('cfgKey').value = saved.key || DEFAULTS.key;
+  document.getElementById('cfgModel').value = saved.model || DEFAULTS.model;
+  document.getElementById('cfgConcurrency').value = saved.concurrency || DEFAULTS.concurrency;
+}
+
+function getSavedConfig() {
+  return JSON.parse(localStorage.getItem(CONFIG_KEY) || JSON.stringify(DEFAULTS));
+}
+
+function saveConfig() {
+  const cfg = {
+    baseUrl: document.getElementById('cfgBaseUrl').value.trim() || DEFAULTS.baseUrl,
+    key: document.getElementById('cfgKey').value.trim(),
+    model: document.getElementById('cfgModel').value.trim() || DEFAULTS.model,
+    concurrency: Math.min(parseInt(document.getElementById('cfgConcurrency').value) || DEFAULTS.concurrency, 3),
+  };
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+  const st = document.getElementById('configStatus');
+  st.textContent = '✅ 配置已保存';
+  setTimeout(() => st.textContent = '', 3000);
+}
+
+/* ========== 单条拆分 ========== */
+async function splitSingle() {
+  const input = document.getElementById('singleInput');
+  const btn = document.getElementById('singleBtn');
+  const q = input.value.trim();
+  if (!q) return;
+  btn.disabled = true; btn.textContent = '处理中...';
+  const res = document.getElementById('singleResult');
+
+  const cfg = getSavedConfig();
+  try {
+    const fd = new FormData();
+    fd.append('query', q);
+    if (cfg.baseUrl) fd.append('api_base_url', cfg.baseUrl);
+    if (cfg.key) fd.append('api_key', cfg.key);
+    if (cfg.model) fd.append('api_model', cfg.model);
+
+    const resp = await fetch('/split/single', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || '请求失败');
+
+    const fields = [
+      { key: 'subject', label: '主体' },
+      { key: 'address', label: '地址' },
+      { key: 'time', label: '时间' },
+      { key: 'condition', label: '客观条件' },
+    ];
+    res.innerHTML = fields.map(f =>
+      `<div class="tag"><b>${f.label}</b><span>${data[f.key] ?? '-'}</span></div>`
+    ).join('');
+  } catch (e) {
+    res.innerHTML = `<div class="err">${e.message}</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = '拆分';
+  }
+}
+
+/* ========== 批跑功能（SSE 实时进度） ========== */
 document.getElementById('fileInput').addEventListener('change', e => {
   const zone = document.getElementById('fileZone');
   const label = document.getElementById('fileLabel');
@@ -134,85 +325,203 @@ document.getElementById('fileInput').addEventListener('change', e => {
   }
 });
 
-async function splitSingle() {
-  const input = document.getElementById('singleInput');
-  const btn = document.getElementById('singleBtn');
-  const q = input.value.trim();
-  if (!q) return;
-  btn.disabled = true;
-  btn.textContent = '处理中...';
-  const res = document.getElementById('singleResult');
-
-  try {
-    const fd = new FormData();
-    fd.append('query', q);
-    const resp = await fetch('/split/single', { method: 'POST', body: fd });
-    const data = await resp.json();
-    if (!resp.ok) { throw new Error(data.detail || '请求失败'); }
-    const fields = [
-      { key: 'subject', label: '主体' },
-      { key: 'address', label: '地址' },
-      { key: 'time', label: '时间' },
-      { key: 'condition', label: '客观条件' },
-    ];
-    res.innerHTML = fields.map(f =>
-      `<div class="tag"><b>${f.label}</b><span>${data[f.key] ?? '-'}</span></div>`
-    ).join('');
-  } catch (e) {
-    res.innerHTML = `<div class="err">${e.message}</div>`;
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '拆分';
-  }
-}
-
 async function startBatch() {
   const file = document.getElementById('fileInput').files[0];
   if (!file) return;
 
   const btn = document.getElementById('batchBtn');
-  btn.disabled = true;
-  btn.textContent = '处理中...';
+  const cfg = getSavedConfig();
 
-  document.getElementById('progressWrap').style.display = 'block';
+  // 阶段 1：上传文件
+  btn.disabled = true; btn.textContent = '上传中...';
+  const uploadFd = new FormData();
+  uploadFd.append('file', file);
 
-  const fd = new FormData();
-  fd.append('file', file);
-  for (const [id, val] of [
-    ['api_base_url', 'cfgBaseUrl'],
-    ['api_key', 'cfgKey'],
-    ['api_model', 'cfgModel'],
-  ]) {
-    const v = document.getElementById(val).value.trim();
-    if (v) fd.append(id, v);
+  let taskId, total;
+  try {
+    const uploadResp = await fetch('/split/batch/upload', { method: 'POST', body: uploadFd });
+    const uploadData = await uploadResp.json();
+    if (!uploadResp.ok) throw new Error(uploadData.detail || '上传失败');
+    taskId = uploadData.task_id;
+    total = uploadData.total;
+  } catch (e) {
+    showToast('❌ 上传失败: ' + e.message);
+    btn.disabled = false; btn.textContent = '开始批跑';
+    return;
   }
-  fd.append('max_concurrency', document.getElementById('cfgConcurrency').value);
+
+  // 阶段 2：SSE 实时批跑
+  btn.textContent = '批跑中...';
+  const pw = document.getElementById('progressWrap');
+  pw.style.display = 'block';
+  document.getElementById('progTotal').textContent = total;
+  document.getElementById('progDone').textContent = '0';
+  document.getElementById('progOk').textContent = '0';
+  document.getElementById('progErr').textContent = '0';
+  document.getElementById('progCurrent').textContent = '';
+  document.getElementById('barFill').style.width = '0%';
+  document.getElementById('barFill').classList.remove('done');
+  document.getElementById('batchResults').innerHTML = '';
+  document.getElementById('retryBtnWrap').style.display = 'none';
+  window._lastTaskId = null;
+
+  const startTime = Date.now();
+  const timer = setInterval(() => {
+    document.getElementById('progTime').textContent = `⏱ ${((Date.now() - startTime) / 1000).toFixed(1)}s`;
+  }, 100);
+
+  const runFd = new FormData();
+  runFd.append('task_id', taskId);
+  runFd.append('total', total);
+  if (cfg.baseUrl) runFd.append('api_base_url', cfg.baseUrl);
+  if (cfg.key) runFd.append('api_key', cfg.key);
+  if (cfg.model) runFd.append('api_model', cfg.model);
+  runFd.append('max_concurrency', cfg.concurrency || 3);
 
   try {
-    const resp = await fetch('/split/batch', { method: 'POST', body: fd });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data.detail || '请求失败');
+    const resp = await fetch('/split/batch/run', { method: 'POST', body: runFd });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
 
-    showToast(`完成！成功 ${data.success}/${data.total}，失败 ${data.failed}`);
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
 
-    // 下载结果
-    if (data.result_url) {
-      const a = document.createElement('a');
-      a.href = data.result_url;
-      a.download = '';
-      a.click();
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const jsonStr = line.slice(6).trim();
+        if (!jsonStr) continue;
+
+        let data;
+        try { data = JSON.parse(jsonStr); } catch { continue; }
+
+        if (data.type === 'progress') {
+          document.getElementById('progDone').textContent = data.done;
+          document.getElementById('progOk').textContent = data.success;
+          document.getElementById('progErr').textContent = data.failed;
+          const pct = Math.round((data.done / data.total) * 100);
+          document.getElementById('barFill').style.width = pct + '%';
+          document.getElementById('progCurrent').textContent = data.current_error
+            ? `❌ [${data.current_id}] ${data.current_error}`
+            : `✅ [${data.current_id}] 完成`;
+        }
+
+        if (data.type === 'done') {
+          clearInterval(timer);
+          document.getElementById('progTime').textContent = `⏱ ${data.duration}s`;
+          document.getElementById('barFill').style.width = '100%';
+          document.getElementById('barFill').classList.add('done');
+          document.getElementById('progCurrent').textContent = `🎉 全部完成，耗时 ${data.duration}s`;
+          showToast(`完成！成功 ${data.success}/${data.total}，失败 ${data.failed}，耗时 ${data.duration}s`);
+
+          // 有失败项时显示重试按钮
+          if (data.failed > 0) {
+            window._lastTaskId = data.task_id;
+            window._lastResultFile = data.result_file;
+            const retryBtn = document.getElementById('retryBtnWrap');
+            retryBtn.style.display = 'block';
+            retryBtn.innerHTML = `<button class="btn" style="background:#f59e0b" onclick="retryFailed()">🔄 重试失败项 (${data.failed}条)</button>`;
+          }
+        }
+      }
     }
-
-    document.getElementById('progCount').textContent = `${data.total}/${data.total}`;
-    document.getElementById('progOk').textContent = data.success;
-    document.getElementById('progErr').textContent = data.failed;
-    document.getElementById('barFill').style.width = '100%';
-
   } catch (e) {
-    showToast('❌ ' + e.message);
+    clearInterval(timer);
+    showToast('❌ 批跑异常: ' + e.message);
   } finally {
-    btn.disabled = false;
-    btn.textContent = '开始批跑';
+    btn.disabled = false; btn.textContent = '开始批跑';
+  }
+}
+
+async function retryFailed() {
+  const taskId = window._lastTaskId;
+  if (!taskId) return;
+
+  const btn = document.querySelector('#retryBtnWrap button');
+  const cfg = getSavedConfig();
+
+  btn.disabled = true; btn.textContent = '重试中...';
+  document.getElementById('progCurrent').textContent = '';
+  document.getElementById('barFill').style.width = '0%';
+  document.getElementById('barFill').classList.remove('done');
+
+  const startTime = Date.now();
+  const timer = setInterval(() => {
+    document.getElementById('progTime').textContent = `⏱ ${((Date.now() - startTime) / 1000).toFixed(1)}s`;
+  }, 100);
+
+  const fd = new FormData();
+  fd.append('task_id', taskId);
+  if (cfg.baseUrl) fd.append('api_base_url', cfg.baseUrl);
+  if (cfg.key) fd.append('api_key', cfg.key);
+  if (cfg.model) fd.append('api_model', cfg.model);
+  fd.append('max_concurrency', cfg.concurrency || 3);
+
+  try {
+    const resp = await fetch('/split/batch/retry', { method: 'POST', body: fd });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const jsonStr = line.slice(6).trim();
+        if (!jsonStr) continue;
+
+        let data;
+        try { data = JSON.parse(jsonStr); } catch { continue; }
+
+        if (data.type === 'progress') {
+          // 进度条展示重试进度（done/total 是重试的条数）
+          const pct = Math.round((data.done / data.total) * 100);
+          document.getElementById('barFill').style.width = pct + '%';
+          document.getElementById('progCurrent').textContent = data.current_error
+            ? `❌ [${data.current_id}] ${data.current_error}`
+            : `✅ [${data.current_id}] 重试成功`;
+        }
+
+        if (data.type === 'done') {
+          clearInterval(timer);
+          // 更新为合并后的最终统计
+          document.getElementById('progDone').textContent = data.total;
+          document.getElementById('progOk').textContent = data.success;
+          document.getElementById('progErr').textContent = data.failed;
+          document.getElementById('progTotal').textContent = data.total;
+          document.getElementById('progTime').textContent = `⏱ ${data.duration}s`;
+          document.getElementById('barFill').style.width = '100%';
+          document.getElementById('barFill').classList.add('done');
+
+          const retryInfo = `重试 ${data.retry_total} 条：成功 ${data.retry_success}，失败 ${data.retry_failed}`;
+          document.getElementById('progCurrent').textContent = `🎉 合并完成，${retryInfo}。总计 ${data.success}/${data.total} 成功`;
+          showToast(`重试完成！${retryInfo}。总计 ${data.success}/${data.total}，耗时 ${data.duration}s`);
+
+          // 如果还有失败项，保留重试按钮；否则隐藏
+          if (data.failed > 0) {
+            btn.textContent = `🔄 重试失败项 (${data.failed}条)`;
+            btn.disabled = false;
+          } else {
+            document.getElementById('retryBtnWrap').style.display = 'none';
+          }
+        }
+      }
+    }
+  } catch (e) {
+    clearInterval(timer);
+    showToast('❌ 重试异常: ' + e.message);
+    btn.disabled = false; btn.textContent = '🔄 重试失败项';
   }
 }
 
@@ -224,13 +533,113 @@ function downloadSample() {
   ].join('\n');
   const blob = new Blob([sample], { type: 'application/jsonl' });
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'sample_input.jsonl';
-  a.click();
+  a.href = URL.createObjectURL(blob); a.download = 'sample_input.jsonl'; a.click();
   URL.revokeObjectURL(a.href);
 }
 
-// show progress from SSE if we add it later
+/* ========== 批跑日志 ========== */
+async function loadLogs() {
+  const container = document.getElementById('logContainer');
+  container.innerHTML = '<div class="log-empty">加载中...</div>';
+
+  try {
+    const resp = await fetch('/logs');
+    const logs = await resp.json();
+    if (!logs.length) {
+      container.innerHTML = '<div class="log-empty">暂无批跑记录</div>';
+      return;
+    }
+
+    container.innerHTML = logs.map((log, idx) => {
+      const hasF = log.failed > 0;
+      return `
+      <div class="card log-card ${hasF ? 'has-failures' : ''}">
+        <div class="log-header">
+          <div class="log-meta">
+            <div class="log-id">任务 ${log.task_id}</div>
+            <div class="log-time">${log.time}</div>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="/split/result/${log.result_file}" download>📥 下载</a>
+        </div>
+        <div class="log-stats">
+          <span class="chip chip-total">总计 ${log.total}</span>
+          <span class="chip chip-ok">成功 ${log.success}</span>
+          ${hasF ? `<span class="chip chip-fail">失败 ${log.failed}</span>` : ''}
+          <span class="chip chip-time">⏱ ${log.duration}s</span>
+        </div>
+
+        ${hasF ? `
+        <div class="log-toggle" onclick="toggleDetail('fail-${idx}')">▼ 查看失败详情 (${log.failed}条)</div>
+        <div class="log-detail" id="fail-${idx}">
+          <table class="detail-table">
+            <thead><tr><th>ID</th><th>Query</th><th>错误信息</th></tr></thead>
+            <tbody>
+              ${log.failed_items.map(f => `<tr>
+                <td><code>${f.id}</code></td>
+                <td class="cell-q">${f.query}</td>
+                <td class="cell-err">${f.error}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>` : ''}
+
+        <div class="log-toggle" onclick="toggleDetail('res-${idx}')">▼ 查看全部结果</div>
+        <div class="log-detail" id="res-${idx}">
+          <div id="res-table-${idx}" style="color:#888; font-size:.82rem;">加载中...</div>
+        </div>
+      </div>`;
+    }).join('');
+
+    // 预加载每个任务的结果数据
+    logs.forEach((log, idx) => {
+      loadResultDetail(log.result_file, `res-table-${idx}`);
+    });
+
+  } catch (e) {
+    container.innerHTML = `<div class="log-empty err">加载失败: ${e.message}</div>`;
+  }
+}
+
+async function loadResultDetail(filename, targetId) {
+  try {
+    const resp = await fetch(`/split/result/view/${filename}`);
+    const items = await resp.json();
+    const el = document.getElementById(targetId);
+    if (!el) return;
+
+    el.innerHTML = `
+      <table class="detail-table">
+        <thead><tr><th>ID</th><th>Query</th><th>主体</th><th>地址</th><th>时间</th><th>条件</th><th>状态</th></tr></thead>
+        <tbody>
+          ${items.map(r => `<tr>
+            <td><code>${r.id}</code></td>
+            <td class="cell-q">${r.query}</td>
+            <td>${r.subject ?? '-'}</td>
+            <td>${r.address ?? '-'}</td>
+            <td>${r.time ?? '-'}</td>
+            <td>${r.condition ?? '-'}</td>
+            <td>${r.error ? `<span class="cell-err">${r.error}</span>` : '<span class="cell-ok">✅</span>'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+  } catch {
+    const el = document.getElementById(targetId);
+    if (el) el.innerHTML = '<span style="color:#999">结果加载失败</span>';
+  }
+}
+
+function toggleDetail(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const isOpen = el.classList.toggle('open');
+  const toggle = el.previousElementSibling;
+  if (toggle) toggle.textContent = (isOpen ? '▲' : '▼') + toggle.textContent.slice(1);
+}
+
+/* ========== 初始化 ========== */
+document.addEventListener('DOMContentLoaded', () => {
+  loadConfigToForm();
+});
 </script>
 </body>
 </html>

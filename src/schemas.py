@@ -18,7 +18,7 @@ class SplitResult(BaseModel):
 
 
 class BatchConfig(BaseModel):
-    max_concurrency: int = 10
+    max_concurrency: int = 3
     api_base_url: Optional[str] = None
     api_key: Optional[str] = None
     api_model: Optional[str] = None
